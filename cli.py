@@ -1,3 +1,8 @@
+from rich.console import Console
+from rich.table import Table
+
+console = Console()
+
 import argparse
 from models import User, Project, Task
 from services import (
@@ -14,7 +19,6 @@ from services.storage import (
     get_next_task_id,
 )
 
-
 # ----------------------------
 # CLI Functions: Users
 # ----------------------------
@@ -25,18 +29,23 @@ def cmd_add_user(args):
     user = User(id=new_id, name=args.name, email=args.email)
     users.append(user)
     save_users(users)
-    print(f"✅ User #{user.id} '{user.name}' added successfully!")
-
+    console.print(f"[green]✅ User #{user.id} '{user.name}' added successfully![/]")
 
 def cmd_list_users(_args):
     users = load_users()
     if not users:
-        print("No users found.")
+        console.print("[yellow]No users found.[/]")
         return
-    print("📋 Users:")
-    for u in users:
-        print(str(u))
 
+    table = Table(title="Users")
+    table.add_column("ID", style="cyan", justify="right")
+    table.add_column("Name", style="green")
+    table.add_column("Email", style="magenta")
+
+    for u in users:
+        table.add_row(str(u.id), u.name, u.email)
+
+    console.print(table)
 
 # ----------------------------
 # CLI Functions: Projects
@@ -48,7 +57,7 @@ def cmd_add_project(args):
 
     owner = next((u for u in users if u.id == args.user_id), None)
     if not owner:
-        print(f"❌ User with id {args.user_id} not found.")
+        console.print(f"[red]❌ User with id {args.user_id} not found.[/]")
         return
 
     new_id = get_next_project_id()
@@ -64,19 +73,26 @@ def cmd_add_project(args):
 
     save_projects(projects)
     save_users(users)
-    print(f"✅ Project #{project.id} '{project.title}' created for user {owner.name}.")
-
+    console.print(
+        f"[green]✅ Project #{project.id} '{project.title}' created for user {owner.name}.[/]"
+    )
 
 def cmd_list_projects(_args):
     projects = load_projects()
     if not projects:
-        print("No projects found.")
+        console.print("[yellow]No projects found.[/]")
         return
 
-    print("📂 Projects:")
-    for p in projects:
-        print(str(p))
+    table = Table(title="Projects")
+    table.add_column("ID", justify="right")
+    table.add_column("Title")
+    table.add_column("Owner ID")
+    table.add_column("Due Date")
 
+    for p in projects:
+        table.add_row(str(p.id), p.title, str(p.owner_id), p.due_date)
+
+    console.print(table)
 
 def cmd_list_user_projects(args):
     users = load_users()
@@ -84,18 +100,23 @@ def cmd_list_user_projects(args):
 
     user = next((u for u in users if u.id == args.user_id), None)
     if not user:
-        print(f"❌ User with id {args.user_id} not found.")
+        console.print(f"[red]❌ User with id {args.user_id} not found.[/]")
         return
 
     user_projects = [p for p in projects if p.owner_id == user.id]
     if not user_projects:
-        print(f"User {user.name} has no projects.")
+        console.print(f"[yellow]User {user.name} has no projects.[/]")
         return
 
-    print(f"📂 Projects for {user.name}:")
-    for p in user_projects:
-        print(str(p))
+    table = Table(title=f"Projects for {user.name}")
+    table.add_column("ID", justify="right")
+    table.add_column("Title")
+    table.add_column("Due Date")
 
+    for p in user_projects:
+        table.add_row(str(p.id), p.title, p.due_date)
+
+    console.print(table)
 
 # ----------------------------
 # CLI Functions: Tasks
@@ -108,7 +129,7 @@ def cmd_add_task(args):
 
     project = next((p for p in projects if p.id == args.project_id), None)
     if not project:
-        print(f"❌ Project with id {args.project_id} not found.")
+        console.print(f"[red]❌ Project with id {args.project_id} not found.[/]")
         return
 
     assignees = []
@@ -118,7 +139,7 @@ def cmd_add_task(args):
             if u:
                 assignees.append(uid)
             else:
-                print(f"⚠️ User id {uid} not found, skipping.")
+                console.print(f"[yellow]⚠️ User id {uid} not found, skipping.[/]")
 
     new_id = get_next_task_id()
     task = Task(
@@ -134,31 +155,45 @@ def cmd_add_task(args):
 
     save_tasks(tasks)
     save_projects(projects)
-    print(f"✅ Task #{task.id} '{task.title}' added to project {project.title}.")
-
+    console.print(
+        f"[green]✅ Task #{task.id} '{task.title}' added to project {project.title}.[/]"
+    )
 
 def cmd_list_tasks(_args):
     tasks = load_tasks()
     if not tasks:
-        print("No tasks found.")
+        console.print("[yellow]No tasks found.[/]")
         return
 
-    print("✅ Tasks:")
-    for t in tasks:
-        print(str(t))
+    table = Table(title="Tasks")
+    table.add_column("ID", justify="right")
+    table.add_column("Title")
+    table.add_column("Project ID")
+    table.add_column("Assignees")
+    table.add_column("Completed")
 
+    for t in tasks:
+        status = "✔ Done" if t.completed else "⏳ Pending"
+        table.add_row(
+            str(t.id),
+            t.title,
+            str(t.project_id),
+            ", ".join(str(a) for a in t.assignee_ids),
+            status,
+        )
+
+    console.print(table)
 
 def cmd_complete_task(args):
     tasks = load_tasks()
     task = next((t for t in tasks if t.id == args.task_id), None)
     if not task:
-        print(f"❌ Task with id {args.task_id} not found.")
+        console.print(f"[red]❌ Task with id {args.task_id} not found.[/]")
         return
 
     task.completed = True
     save_tasks(tasks)
-    print(f"✅ Task #{task.id} marked as complete.")
-
+    console.print(f"[green]✅ Task #{task.id} marked as complete.[/]")
 
 # ----------------------------
 # Argument parser
@@ -214,12 +249,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     return parser
 
-
 def main():
     parser = build_parser()
     args = parser.parse_args()
     args.func(args)
-
 
 if __name__ == "__main__":
     main()
